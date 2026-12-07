@@ -1,0 +1,39 @@
+name: Deploy Next.js App to VPS
+
+concurrency:
+  group: production-deploy-${{ github.ref }}
+  cancel-in-progress: true
+
+on:
+  push:
+    branches:
+      - main  # Runs automatically whenever you push code to the main branch
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Deploy via SSH
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USERNAME }}
+          key: ${{ secrets.SSH_KEY }}
+          script_stop: true
+          script: |
+            set -e
+            echo "Entering production application directory"
+            cd domains/crm.4bizglobal.com/public_html
+            echo "Updating main branch"
+            git pull --ff-only origin main
+            echo "Installing locked dependencies"
+            npm ci
+            echo "Building production application"
+            npm run build
+            echo "Restarting application processes"
+            pm2 restart all
+            echo "Production deployment completed"
